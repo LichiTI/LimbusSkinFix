@@ -2,7 +2,7 @@
 
 《Limbus Company》BepInEx 6（IL2CPP）换皮优化插件。
 
-当前版本：**0.4.24**
+当前版本：**0.4.25**
 
 > 制作：**6.3astra**、**deepseek1214**（LichiTI）
 
@@ -32,7 +32,12 @@
 0.4.24 修复：
 
 - 回退了手动变身特写的相机/焦点/缩放干预：不再调用 `OnCameraStart`、不再启用 `camera_Actor`、不再注入 `ViewFocusInfo` 或相机焦点，也不再 hook `BattleCamManager`/时间线相机回调，恢复普通拉线战原生小特写；变身时间线动画保留。
-- 补齐第二形态非技能语音切换，覆盖 `PlayBattleBreakVoice`（自身混乱）、`PlayBattleEnemyBreakVoice`（敌方混乱/击晕）、`PlayBattleKillVoice`（击杀）、`PlayBattleDeadVoice`（自身阵亡）等路径；待实机复测。
+- 补齐第二形态非技能语音切换，覆盖 `PlayBattleBreakVoice`（自身混乱）、`PlayBattleEnemyBreakVoice`（敌方混乱/击晕）、`PlayBattleKillVoice`（击杀）、`PlayBattleDeadVoice`（自身阵亡）等路径。
+
+0.4.25 修复：
+
+- 修复 `11016`（红神）穿 `11009`（黎明辛）皮肤时不切换第二形态的问题：新增每帧读取 `UnitScript_11016._isTransformed` 的检测，变身后排队切换到皮肤第二形态外观 `11009_Sinclair_Philip_AwakenAppearance`。
+- 修复跨战斗残留的语音 wearer→owner 映射，避免反向套皮时把 `11009` 错映射到 `11016`；待实机复测。
 
 说明：
 
@@ -57,7 +62,7 @@
    ```
 4. 启动游戏，检查 `BepInEx\LogOutput.log`，应出现类似：
    ```text
-   Loading [Skin Fix 0.4.24]
+   Loading [Skin Fix 0.4.25]
    ```
 5. 首次运行后会自动生成配置：
    ```text
@@ -135,7 +140,7 @@ powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -BepInExDir "D:\Lim
 脚本会：
 
 1. 执行 Release 构建；
-2. 生成 `dist\SkinFix-v0.4.24.zip`；
+2. 生成 `dist\SkinFix-v0.4.25.zip`；
 3. zip 内包含：
    ```text
    BepInEx/plugins/SkinFix.dll
@@ -144,7 +149,7 @@ powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -BepInExDir "D:\Lim
    ```
 4. 生成对应的 `.sha256` 文件。
 
-把 `dist\SkinFix-v0.4.24.zip` 上传到 GitHub Releases 即可。
+把 `dist\SkinFix-v0.4.25.zip` 上传到 GitHub Releases 即可。
 
 ## 发布注意事项
 

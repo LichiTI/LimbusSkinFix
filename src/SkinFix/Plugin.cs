@@ -10,7 +10,7 @@ using SkinSystem;
 namespace SkinFix;
 
 // v0.4: Fix A + Fix B (generic): when the wearer enters its own transformed state, swap to the skin's second-form appearance.
-[BepInPlugin("com.limcode.skinfix", "Skin Fix", "0.4.24")]
+[BepInPlugin("com.limcode.skinfix", "Skin Fix", "0.4.25")]
 public class Plugin : BasePlugin
 {
     internal static ManualLogSource L;
@@ -472,7 +472,11 @@ static class Hooks
         catch (Exception e) { Plugin.L.LogWarning("[SkinFix] lazy voice hook failed: " + e.Message); }
     }
 
-    public static void BeforeViewDestroy(BattleUnitView __instance) => Safe(() => SecondForm.Forget(__instance));
+    public static void BeforeViewDestroy(BattleUnitView __instance) => Safe(() =>
+    {
+        SkinVoice.Forget(__instance);
+        SecondForm.Forget(__instance);
+    });
 
     internal static void Log11016State(string tag, UnitScript_11016 s)
     {

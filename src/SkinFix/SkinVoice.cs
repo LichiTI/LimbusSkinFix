@@ -79,6 +79,24 @@ static class SkinVoice
         catch { }
     }
 
+    internal static void Forget(BattleUnitView view)
+    {
+        try
+        {
+            var player = view?._unitModel?.TryCast<BattleUnitModel_Player>();
+            if (player == null) return;
+            int wearer = 0, origin = 0;
+            try { wearer = player.GetUnitID(); } catch { }
+            try { origin = player.GetOriginUnitID(); } catch { }
+            lock (OwnerByWearer)
+            {
+                if (wearer > 0) OwnerByWearer.Remove(wearer);
+                if (origin > 0 && origin != wearer) OwnerByWearer.Remove(origin);
+            }
+        }
+        catch { }
+    }
+
     internal static bool RememberUnit(BattleUnitView view)
     {
         try

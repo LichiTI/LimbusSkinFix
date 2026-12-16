@@ -113,44 +113,83 @@ static class SecondForm
             var state = read?.Invoke(typed);
             if (state == null) return;
 
-            SkinPairs.SetTransformed(skin.skinId, state.Value);
             var view = __instance.GetView();
             if (view == null) return;
-            var key = view.Pointer;
-            IntroAdapt.NoteSkin(key, skin.skinId, skin.GetAppearanceId());
-
-            // preload the second-form appearance as early as possible: appearances added mid-transformation
-            // miss battle-start initialization (animation rig setup) and the unit freezes.
-            // 0.4.10: restore preload for 11009+11016 too. Native 11016 PlayTransformIntro enters with
-            // hasTransformedAppearance=True; deferring Perfect made the intro coroutine exit on its first frame.
-            if (!Preloaded.Contains(key))
-            {
-                Preloaded.Add(key);
-                bool has = false;
-                var apps = view.GetAllAppearances();
-                if (apps != null)
-                    for (int i = 0; i < apps.Count; i++)
-                        if (apps[i] != null && apps[i].name.StartsWith(second)) { has = true; break; }
-                if (!has)
-                {
-                    Plugin.L.LogInfo($"[SkinFix] preloading second-form appearance {second}");
-                    try { view.AddSubAppearance(second); } catch (Exception e) { Plugin.L.LogWarning("[SkinFix] preload failed: " + e.Message); }
-                }
-            }
-
-            if (LastState.TryGetValue(key, out var prev) && prev == state.Value) return;
-            LastState[key] = state.Value;
-
-            string target = state.Value ? second : skin.GetAppearanceId();
-            Pending[key] = (target, false, 0);
-            Guarded.Remove(key);
-            IntroRequests.Remove(key);
-            if (state.Value && skin.skinId == 11016 && typed is UnitScript_11009 && !Plugin.AlwaysSecondForm.Contains(11016))
-                IntroRequests.Add(key);
-            else IntroAdapt.Cancel(view);
-            Plugin.L.LogInfo($"[SkinFix] {typed.GetType().Name} transformed={state.Value} skin={skin.skinId} -> queue appearance {target} intro={IntroRequests.Contains(key)}");
+            ApplyState(view, skin, typed, state.Value);
         }
         catch (Exception e) { Plugin.L.LogWarning("[SkinFix] second-form check error: " + e.Message); }
+    }
+
+    // Shared by CheckTransform and the per-frame poll. The 11016 script can flip _isTransformed
+    // without another CheckTransform callback (e.g. 11016 wearing 11009 skin); polling catches it.
+    static void ApplyState(BattleUnitView view, SkinStaticData skin, object typed, bool transformed)
+    {
+        if (view == null || skin == null || typed == null) return;
+        var second = PickSecondForm(skin);
+        if (second == null) return;
+        var key = view.Pointer;
+        SkinPairs.SetTransformed(skin.skinId, transformed);
+        IntroAdapt.NoteSkin(key, skin.skinId, skin.GetAppearanceId());
+
+        // preload the second-form appearance as early as possible: appearances added mid-transformation
+        // miss battle-start initialization (animation rig setup) and the unit freezes.
+        // 0.4.10: restore preload for 11009+11016 too. Native 11016 PlayTransformIntro enters with
+        // hasTransformedAppearance=True; deferring Perfect made the intro coroutine exit on its first frame.
+        if (!Preloaded.Contains(key))
+        {
+            Preloaded.Add(key);
+            bool has = false;
+            var apps = view.GetAllAppearances();
+            if (apps != null)
+                for (int i = 0; i < apps.Count; i++)
+                    if (apps[i] != null && apps[i].name.StartsWith(second)) { has = true; break; }
+            if (!has)
+            {
+                Plugin.L.LogInfo($"[SkinFix] preloading second-form appearance {second}");
+                try { view.AddSubAppearance(second); } catch (Exception e) { Plugin.L.LogWarning("[SkinFix] preload failed: " + e.Message); }
+            }
+        }
+
+        if (LastState.TryGetValue(key, out var prev) && prev == transformed) return;
+        LastState[key] = transformed;
+
+        string target = transformed ? second : skin.GetAppearanceId();
+        Pending[key] = (target, false, 0);
+        Guarded.Remove(key);
+        IntroRequests.Remove(key);
+        if (transformed && skin.skinId == 11016 && typed is UnitScript_11009 && !Plugin.AlwaysSecondForm.Contains(11016))
+            IntroRequests.Add(key);
+        else IntroAdapt.Cancel(view);
+        Plugin.L.LogInfo($"[SkinFix] {typed.GetType().Name} transformed={transformed} skin={skin.skinId} -> queue appearance {target} intro={IntroRequests.Contains(key)}");
+    }
+
+    // Lightweight per-frame fallback for a red-god wearer (11016) with a foreign skin. This is
+    // required for 11016 wearing 11009 (Dawn) skin: 11016's _isTransformed can change during its
+    // own transform presentation without CheckTransform running again, so the skin's Awaken
+    // appearance must be queued from the actual field value.
+    static void PollWearerState(BattleUnitView view)
+    {
+        try
+        {
+            var player = view?._unitModel?.TryCast<BattleUnitModel_Player>();
+            var skin = player?.GetSkinData();
+            if (player == null || skin == null) return;
+            int origin = 0, unit = 0;
+            try { origin = player.GetOriginUnitID(); unit = player.GetUnitID(); } catch { }
+            if (origin != 11016 && unit != 11016) return;
+            var scripts = player._unitScripts;
+            if (scripts == null) return;
+            for (int i = 0; i < scripts.Count; i++)
+            {
+                var s = scripts[i]?.TryCast<UnitScript_11016>();
+                if (s == null) continue;
+                bool state = false;
+                try { state = s._isTransformed; } catch { return; }
+                ApplyState(view, skin, s, state);
+                return;
+            }
+        }
+        catch { }
     }
 
     // Interop returns the base wrapper; re-wrap as the most derived interop type so fields are visible.
@@ -201,6 +240,7 @@ static class SecondForm
         try
         {
             var key = view.Pointer;
+            PollWearerState(view);
             if (IdleResetPending.Remove(key)) ResetMotionToIdle(view, "post-switch");
 
             // guard pass: the wearer's transform intro / timeline may re-activate the first form
