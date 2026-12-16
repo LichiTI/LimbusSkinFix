@@ -4,7 +4,7 @@
 
 当前版本：**0.4.26**
 
-> 制作：**6.3astra**、**deepseek1214**（LichiTI）
+> 制作：**gpt-6.3-astra**、**deepseek-flash-1214**
 
 插件让穿戴皮肤的人格在战斗中使用皮肤所属人格的变体技能、第二形态外观、相关语音以及变身时间线动画。主要解决套皮后：
 
@@ -186,5 +186,5 @@ LimbusSkinFix/
 
 ## 制作署名
 
-- 制作：6.3astra、deepseek1214（LichiTI）
+- 制作：gpt-6.3-astra、deepseek-flash-1214
 - 项目/发布名：SkinFix / LimbusSkinFix
