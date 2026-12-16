@@ -47,6 +47,7 @@ static class SkinUi
         Patch(h, typeof(FormationSwitchableSkinView), "UpdateIllustrationPanel", after: nameof(AfterUpdateIllustrationPanel));
         Patch(h, typeof(FormationSwitchableSkinView), "OnDestroy", after: nameof(OnViewDestroy));
         Patch(h, typeof(UIButton), "OnClick", before: nameof(BeforeUiButtonClick));
+        Patch(h, typeof(UIButton), "OnClickIfAvailable", before: nameof(BeforeUiButtonClick));
     }
 
     static void AfterSetData(FormationSwitchableSkinView __instance)
