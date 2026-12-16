@@ -2,7 +2,7 @@
 
 《Limbus Company》BepInEx 6（IL2CPP）换皮优化插件。
 
-当前版本：**0.4.22**
+当前版本：**0.4.23**
 
 > 制作：**6.3astra**、**deepseek1214**（LichiTI）
 
@@ -24,6 +24,10 @@
 - 11009 穿 11016 皮肤：变身动画播放、变身后不僵住、2-2 正常；
 - 技能语音调用链已接通（`TrySkinVoicePlay` 返回成功，日志无异常）；
 - 11213 等已配置皮肤的变体技能使用正常。
+
+0.4.23 修复：
+
+- 移除了 `OnEndTimelineCallBack` 中读取 `PlayableDirector.state` 的探针钩子，修复该回调访问失效 director 时触发 `AccessViolationException` 闪退的问题；待实机复测。
 
 说明：
 
@@ -48,7 +52,7 @@
    ```
 4. 启动游戏，检查 `BepInEx\LogOutput.log`，应出现类似：
    ```text
-   Loading [Skin Fix 0.4.22]
+   Loading [Skin Fix 0.4.23]
    ```
 5. 首次运行后会自动生成配置：
    ```text
@@ -126,7 +130,7 @@ powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -BepInExDir "D:\Lim
 脚本会：
 
 1. 执行 Release 构建；
-2. 生成 `dist\SkinFix-v0.4.22.zip`；
+2. 生成 `dist\SkinFix-v0.4.23.zip`；
 3. zip 内包含：
    ```text
    BepInEx/plugins/SkinFix.dll
@@ -135,7 +139,7 @@ powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -BepInExDir "D:\Lim
    ```
 4. 生成对应的 `.sha256` 文件。
 
-把 `dist\SkinFix-v0.4.22.zip` 上传到 GitHub Releases 即可。
+把 `dist\SkinFix-v0.4.23.zip` 上传到 GitHub Releases 即可。
 
 ## 发布注意事项
 

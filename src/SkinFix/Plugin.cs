@@ -10,7 +10,7 @@ using SkinSystem;
 namespace SkinFix;
 
 // v0.4: Fix A + Fix B (generic): when the wearer enters its own transformed state, swap to the skin's second-form appearance.
-[BepInPlugin("com.limcode.skinfix", "Skin Fix", "0.4.22")]
+[BepInPlugin("com.limcode.skinfix", "Skin Fix", "0.4.23")]
 public class Plugin : BasePlugin
 {
     internal static ManualLogSource L;
@@ -113,7 +113,8 @@ public class Plugin : BasePlugin
         // timeline camera callbacks so we can see whether zoom/focus clips actually fire.
         Try(h, typeof(SD.CharacterAppearance), "BindTimelineTracks", prefix: nameof(Hooks.BeforeBindTimelineTracks), args: new[] { typeof(UnityEngine.Timeline.TimelineAsset), typeof(bool), typeof(MOTION_DETAIL), typeof(int) });
         Try(h, typeof(SD.CharacterAppearance), "ChangeMotion", prefix: nameof(Hooks.BeforeChangeMotion), args: new[] { typeof(MOTION_DETAIL), typeof(bool), typeof(int), typeof(bool), typeof(Il2CppSystem.Action), typeof(bool) });
-        Try(h, typeof(SD.CharacterAppearance), "OnEndTimelineCallBack", prefix: nameof(Hooks.BeforeOnEndTimeline));
+        // 0.4.23: DO NOT hook OnEndTimelineCallBack. Reading PlayableDirector.state in that
+        // callback can access a stale/native director and raises a fatal AccessViolationException.
         Try(h, typeof(SD.CharacterAppearance), "NotifyTimelineCameraFocus", prefix: nameof(Hooks.BeforeNotifyTimelineCameraFocus));
         Try(h, typeof(SD.CharacterAppearance), "OnTimelineClip_Camera_Zoom", prefix: nameof(Hooks.BeforeCameraZoom));
         Try(h, typeof(SD.CharacterAppearance), "OnTimelineClip_Camera_ZoomV2Begin", prefix: nameof(Hooks.BeforeCameraZoomV2Begin));
@@ -741,18 +742,6 @@ static class Hooks
         }
         catch { }
         return true;
-    }
-
-    public static void BeforeOnEndTimeline(SD.CharacterAppearance __instance, UnityEngine.Playables.PlayableDirector aDirector)
-    {
-        Safe(() =>
-        {
-            string asset = "null";
-            try { asset = aDirector?.playableAsset?.name ?? "null"; } catch { }
-            bool special = asset != null && asset.Contains("Sinclair_Buffet_Special");
-            if (ManualTrace || special)
-                TraceLog($"OnEndTimelineCallBack app={__instance?.name} asset={asset} dirState={(aDirector == null ? "null" : aDirector.state.ToString())}");
-        });
     }
 
     public static void BeforeNotifyTimelineCameraFocus(SD.CharacterAppearance __instance, float actorTargetBetween)
