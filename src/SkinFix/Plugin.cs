@@ -10,7 +10,7 @@ using SkinSystem;
 namespace SkinFix;
 
 // v0.4: Fix A + Fix B (generic): when the wearer enters its own transformed state, swap to the skin's second-form appearance.
-[BepInPlugin("com.limcode.skinfix", "Skin Fix", "0.4.25")]
+[BepInPlugin("com.limcode.skinfix", "Skin Fix", "0.4.26")]
 public class Plugin : BasePlugin
 {
     internal static ManualLogSource L;
@@ -19,10 +19,13 @@ public class Plugin : BasePlugin
     internal static ConfigEntry<bool> SecondFormFix;
     internal static readonly HashSet<int> Excluded = new();
     internal static readonly HashSet<int> AlwaysSecondForm = new();
+    internal static ConfigEntry<string> AlwaysSecondFormConfig;
+    internal static ConfigFile Cfg;
 
     public override void Load()
     {
         L = Log;
+        Cfg = Config;
         VariantFix = Config.Bind("SkinFix", "VariantSkillFix", true,
             "皮肤状态下放 1-2/2-2/3-2 等变体技能时，改用皮肤来源人格同档位的变体演出；找不到就保持原版逻辑");
         var excl = Config.Bind("SkinFix", "ExcludeSkinIds", "",
@@ -31,6 +34,7 @@ public class Plugin : BasePlugin
             if (int.TryParse(s.Trim(), out var v)) Excluded.Add(v);
         var always = Config.Bind("SkinFix", "AlwaysSecondFormSkinIds", "",
             "常驻第二形态的皮肤 ID，逗号分隔。填入后该皮肤从一开始就显示第二形态外观（不依赖变身），例如：11016,11009");
+        AlwaysSecondFormConfig = always;
         foreach (var s in always.Value.Split(',', StringSplitOptions.RemoveEmptyEntries))
             if (int.TryParse(s.Trim(), out var v)) AlwaysSecondForm.Add(v);
 
@@ -124,6 +128,7 @@ public class Plugin : BasePlugin
         // permanently broken (all voices die). Patch it lazily on the first battle frame instead.
         HInstance = h;
         SkinVoice.Install(h);
+        SkinUi.Install(h);
         // presentation diagnostics (per reverse-engineering of the skin pipeline):
         // H0 - is the baked skin model in the combat viewer the entry we replaced, or the original one?
         Try(h, typeof(BattleSkillViewSkin), "Init", prefix: nameof(Hooks.BeforeSkinViewInit), postfix: nameof(Hooks.AfterSkinViewInit));
@@ -149,6 +154,37 @@ public class Plugin : BasePlugin
             L.LogInfo($"[SkinFix] hooked {t.Name}.{method}");
         }
         catch (Exception e) { L.LogWarning($"[SkinFix] hook failed {t.Name}.{method}: {e.Message}"); }
+    }
+
+    internal static bool SkinHasSecondForm(int skinId)
+    {
+        if (skinId <= 0) return false;
+        try
+        {
+            var list = StaticDataManager.Instance?.SkinStaticDataList;
+            var data = list?.GetSkinData(skinId);
+            if (data != null && SecondForm.PickSecondForm(data) != null) return true;
+        }
+        catch { }
+        return SecondForm.HasSecondFormId(skinId);
+    }
+
+    internal static bool IsAlwaysSecondForm(int skinId) => AlwaysSecondForm.Contains(skinId);
+
+    internal static void SetAlwaysSecondForm(int skinId, bool enabled)
+    {
+        if (skinId <= 0) return;
+        if (enabled) AlwaysSecondForm.Add(skinId);
+        else AlwaysSecondForm.Remove(skinId);
+        if (AlwaysSecondFormConfig == null) return;
+        try
+        {
+            var ids = new List<int>(AlwaysSecondForm);
+            ids.Sort();
+            AlwaysSecondFormConfig.Value = string.Join(",", ids);
+            Cfg?.Save();
+        }
+        catch (Exception e) { L.LogWarning("[SkinFix] save AlwaysSecondFormSkinIds failed: " + e.Message); }
     }
 }
 

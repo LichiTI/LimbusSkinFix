@@ -24,5 +24,7 @@
     <Reference Include="UnityEngine.DirectorModule" HintPath="$(BepInExDir)\interop\UnityEngine.DirectorModule.dll" Private="false" />
     <Reference Include="UnityEngine.AnimationModule" HintPath="$(BepInExDir)\interop\UnityEngine.AnimationModule.dll" Private="false" />
     <Reference Include="DOTween" HintPath="$(BepInExDir)\interop\DOTween.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(BepInExDir)\interop\UnityEngine.UI.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(BepInExDir)\interop\Unity.TextMeshPro.dll" Private="false" />
   </ItemGroup>
 </Project>

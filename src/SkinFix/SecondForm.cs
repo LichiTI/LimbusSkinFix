@@ -65,6 +65,11 @@ static class SecondForm
 
     // Generic: the skin's second form is another appearance under the same id.
     // Prefer a name with a second-form hint; otherwise accept it only if it is the single alternative.
+    internal static bool HasSecondFormId(int skinId)
+    {
+        return skinId > 0 && AppearancesById.TryGetValue(skinId, out var list) && list != null && list.Count > 1;
+    }
+
     internal static string PickSecondForm(SkinStaticData skin)
     {
         if (!AppearancesById.TryGetValue(skin.skinId, out var all)) return null;

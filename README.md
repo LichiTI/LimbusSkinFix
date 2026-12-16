@@ -2,7 +2,7 @@
 
 《Limbus Company》BepInEx 6（IL2CPP）换皮优化插件。
 
-当前版本：**0.4.25**
+当前版本：**0.4.26**
 
 > 制作：**6.3astra**、**deepseek1214**（LichiTI）
 
@@ -37,7 +37,12 @@
 0.4.25 修复：
 
 - 修复 `11016`（红神）穿 `11009`（黎明辛）皮肤时不切换第二形态的问题：新增每帧读取 `UnitScript_11016._isTransformed` 的检测，变身后排队切换到皮肤第二形态外观 `11009_Sinclair_Philip_AwakenAppearance`。
-- 修复跨战斗残留的语音 wearer→owner 映射，避免反向套皮时把 `11009` 错映射到 `11016`；待实机复测。
+- 修复跨战斗残留的语音 wearer→owner 映射，避免反向套皮时把 `11009` 错映射到 `11016`。
+
+0.4.26 新增：
+
+- 在换肤界面 `MainUI.FormationSwitchableSkinView` 注入“常驻第二形态”按钮，仅当前选中皮肤存在第二形态外观时显示；点击切换该皮肤的 `AlwaysSecondFormSkinIds` 并持久化到 BepInEx 配置。
+- 按钮优先克隆界面现有 `UIButton` 以沿用游戏字体/样式；按钮位置目前按模板按钮上方偏移，待实机确认后可微调。
 
 说明：
 
@@ -62,7 +67,7 @@
    ```
 4. 启动游戏，检查 `BepInEx\LogOutput.log`，应出现类似：
    ```text
-   Loading [Skin Fix 0.4.25]
+   Loading [Skin Fix 0.4.26]
    ```
 5. 首次运行后会自动生成配置：
    ```text
@@ -140,7 +145,7 @@ powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -BepInExDir "D:\Lim
 脚本会：
 
 1. 执行 Release 构建；
-2. 生成 `dist\SkinFix-v0.4.25.zip`；
+2. 生成 `dist\SkinFix-v0.4.26.zip`；
 3. zip 内包含：
    ```text
    BepInEx/plugins/SkinFix.dll
@@ -149,7 +154,7 @@ powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -BepInExDir "D:\Lim
    ```
 4. 生成对应的 `.sha256` 文件。
 
-把 `dist\SkinFix-v0.4.25.zip` 上传到 GitHub Releases 即可。
+把 `dist\SkinFix-v0.4.26.zip` 上传到 GitHub Releases 即可。
 
 ## 发布注意事项
 
