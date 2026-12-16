@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>SkinFix</AssemblyName>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <!-- 默认假设本仓库位于游戏根目录，例如：
+         <game>\LimbusSkinFix\src\SkinFix\SkinFix.csproj
+         也可以显式指定：dotnet build -p:BepInExDir="D:\LimbusCompany\BepInEx" -->
+    <BepInExDir Condition="'$(BepInExDir)' == ''">$(MSBuildThisFileDirectory)..\..\..\BepInEx</BepInExDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="0Harmony" HintPath="$(BepInExDir)\core\0Harmony.dll" Private="false" />
+    <Reference Include="BepInEx.Core" HintPath="$(BepInExDir)\core\BepInEx.Core.dll" Private="false" />
+    <Reference Include="BepInEx.Unity.IL2CPP" HintPath="$(BepInExDir)\core\BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="Il2CppInterop.Runtime" HintPath="$(BepInExDir)\core\Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="Il2CppInterop.Common" HintPath="$(BepInExDir)\core\Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="Il2Cppmscorlib" HintPath="$(BepInExDir)\interop\Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(BepInExDir)\interop\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="spine-csharp" HintPath="$(BepInExDir)\interop\spine-csharp.dll" Private="false" />
+    <Reference Include="Assembly-CSharp" HintPath="$(BepInExDir)\interop\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="FMODUnity" HintPath="$(BepInExDir)\interop\FMODUnity.dll" Private="false" />
+    <Reference Include="Unity.Timeline" HintPath="$(BepInExDir)\interop\Unity.Timeline.dll" Private="false" />
+    <Reference Include="UnityEngine.DirectorModule" HintPath="$(BepInExDir)\interop\UnityEngine.DirectorModule.dll" Private="false" />
+    <Reference Include="UnityEngine.AnimationModule" HintPath="$(BepInExDir)\interop\UnityEngine.AnimationModule.dll" Private="false" />
+    <Reference Include="DOTween" HintPath="$(BepInExDir)\interop\DOTween.dll" Private="false" />
+  </ItemGroup>
+</Project>

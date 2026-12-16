@@ -1,0 +1,24 @@
+# Build outputs
+bin/
+obj/
+dist/
+.vs/
+*.user
+*.suo
+
+# Runtime / test artifacts
+*.log
+*.bak
+*.zip
+*.dll
+*.pdb
+
+# Local game and loader files (never commit these)
+BepInEx/
+LimbusCompany_Data/
+skinfix_intro_assets.json
+
+# IDE / OS
+.idea/
+.DS_Store
+Thumbs.db
