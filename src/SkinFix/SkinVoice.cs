@@ -49,6 +49,15 @@ static class SkinVoice
         Patch(h, typeof(SD.CharacterAppearance), "OnSkillVoice", nameof(BeforeOnSkillVoice));
         Patch(h, typeof(VoiceGenerator), "PlaySkillVoice", nameof(SkillVoicePrefix));
         Patch(h, typeof(VoiceGenerator), "TrySkinVoicePlay", after: nameof(AfterTrySkinVoicePlay));
+        // 0.4.24: second-form non-skill voices (panic/stagger, death, kill) are requested by
+        // BattleUnitView.SetPlayVoice through these static category methods, often with the skin
+        // owner id and default index=1. Rewrite both id and index to the second-form voice.
+        Patch(h, typeof(VoiceGenerator), "PlayBattleBreakVoice", nameof(BattleVoicePrefix));
+        Patch(h, typeof(VoiceGenerator), "PlayBattleEnemyBreakVoice", nameof(BattleVoicePrefix));
+        Patch(h, typeof(VoiceGenerator), "PlayBattleKillVoice", nameof(BattleVoicePrefix));
+        Patch(h, typeof(VoiceGenerator), "PlayBattleDeadVoice", nameof(BattleVoicePrefix));
+        Patch(h, typeof(VoiceGenerator), "PlayBattleAllyDeadVoice", nameof(BattleVoicePrefix));
+        Patch(h, typeof(VoiceGenerator), "PlayBattleEndCommandVoice", nameof(BattleVoicePrefix));
     }
 
     internal static void Remember(int wearer, int owner)
@@ -103,6 +112,21 @@ static class SkinVoice
     }
 
     // voice ids look like battle_endcommand_11009_2 / battle_special_11009_5.
+    internal static bool TryMapOwner(int id, out int wearerId, out int ownerId)
+    {
+        wearerId = 0; ownerId = 0;
+        lock (OwnerByWearer)
+        {
+            if (OwnerByWearer.TryGetValue(id, out var mapped) && mapped > 0 && mapped != id)
+            {
+                wearerId = id; ownerId = mapped; return true;
+            }
+        }
+        // GetUnitOrSkinVoiceID() can already return the skin owner id (e.g. 11016).
+        if (id == Buffet) { wearerId = 0; ownerId = Buffet; return true; }
+        return false;
+    }
+
     internal static string RewriteVoiceId(string voiceId, int wearerId, int ownerId)
     {
         if (string.IsNullOrEmpty(voiceId) || wearerId <= 0 || ownerId <= 0 || wearerId == ownerId)
@@ -261,6 +285,27 @@ static class SkinVoice
             }
         }
         catch (Exception e) { Trace("skill-voice fallback: " + e.Message); }
+    }
+
+    // Prefix shared by PlayBattle{Break,EnemyBreak,Kill,Dead,AllyDead,EndCommand}Voice.
+    // All pass (int id, bool isSpecial, int index, ...): id may be the wearer id (11009) or
+    // already the skin owner id (11016); index is 1-based and defaults to 1.
+    static void BattleVoicePrefix(ref int id, ref int index)
+    {
+        try
+        {
+            if (!TryMapOwner(id, out int wearerId, out int ownerId)) return;
+            if (wearerId > 0 && wearerId != ownerId) id = ownerId;
+            bool second = ownerId == Buffet && SkinPairs.IsTransformed(ownerId);
+            if (second && index == 1)
+            {
+                index = 2;
+                Trace($"battle-voice {wearerId}->{ownerId} index=2 transformed=True");
+            }
+            else if (wearerId > 0 && wearerId != ownerId)
+                Trace($"battle-voice {wearerId}->{ownerId} index={index} transformed={second}");
+        }
+        catch (Exception e) { Trace("battle-voice fallback: " + e.Message); }
     }
 
     static void AfterTrySkinVoicePlay(int ownerId, bool __result)

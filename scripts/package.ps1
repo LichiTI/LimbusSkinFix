@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "0.4.23",
+    [string]$Version = "0.4.24",
     [string]$BepInExDir = ""
 )
 

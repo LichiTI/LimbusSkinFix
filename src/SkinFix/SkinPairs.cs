@@ -464,41 +464,9 @@ static class IntroAdapt
                 bool wasStop = false, wasFocus = false;
                 try { wasStop = view._isStopMove; } catch { }
                 try { wasFocus = view._focusByCam || view.focusByUI; } catch { }
+                // 0.4.24: no manual ViewFocusInfo / camera focus injection. Normal chain-battle
+                // close-ups were being distorted by the previous manual actor-cam/focus adjustments.
                 ViewFocusInfo focus = null;
-                try
-                {
-                    // 0.4.22: match the native 11016 intro's ViewFocusInfo shape. The native log shows
-                    // target=-1 (null target list); passing an empty list made BattleCam focus on an
-                    // invalid/empty target and produced the wrong framing.
-                    try { focus = new ViewFocusInfo(view, null, null); }
-                    catch (Exception e1)
-                    {
-                        Plugin.L.LogWarning("[SkinFix] manual focus null-list build failed: " + e1.Message);
-                        var targets = new Il2CppSystem.Collections.Generic.List<BattleUnitView>();
-                        var others = new Il2CppSystem.Collections.Generic.List<BattleUnitView>();
-                        focus = new ViewFocusInfo(view, targets, others);
-                    }
-                }
-                catch (Exception e) { Plugin.L.LogWarning("[SkinFix] manual focus build failed: " + e.Message); focus = null; }
-                Plugin.L.LogInfo($"[SkinFix] manual focus shape main={(focus?.mainActor != null)} focusViews={focus?.focusingViews?.Count ?? -1} target={(focus?.targetViews == null ? -1 : focus.targetViews.Count)} actor={focus?.actorView?.Count ?? -1}");
-                if (focus != null)
-                {
-                    try { focus.ActiveViewFocus(); }
-                    catch (Exception e) { Plugin.L.LogWarning("[SkinFix] manual ActiveViewFocus failed: " + e.Message); }
-                }
-                BattleCamManager camMgr = null;
-                try { camMgr = Hooks.GetBattleCamManager(); }
-                catch (Exception e) { Plugin.L.LogWarning("[SkinFix] manual get BattleCamManager failed: " + e.Message); }
-                if (camMgr != null && focus != null)
-                {
-                    try
-                    {
-                        camMgr.AddFocusingTarget(focus);
-                        Plugin.L.LogInfo("[SkinFix] manual focus added to BattleCamManager");
-                    }
-                    catch (Exception e) { Plugin.L.LogWarning("[SkinFix] manual AddFocusingTarget failed: " + e.Message); camMgr = null; }
-                }
-                else Plugin.L.LogInfo($"[SkinFix] manual focus not attached (bcm={(camMgr != null)} focus={(focus != null)})");
                 bool stopped = false;
                 try { if (!wasStop) { view.SetStopMove(true); stopped = true; } }
                 catch (Exception e) { Plugin.L.LogWarning("[SkinFix] manual SetStopMove failed: " + e.Message); }
@@ -525,7 +493,8 @@ static class IntroAdapt
                     string preAsset = "null", preState = "?";
                     try { preAsset = pd.playableAsset?.name ?? "null"; preState = pd.state.ToString(); } catch { }
                     Plugin.L.LogInfo($"[SkinFix] intro manual setup preAsset={preAsset} preState={preState}");
-                    camStarted = EnsureManualCam(app, "pre-motion", out camStartedByUs);
+                    // 0.4.24: do not call OnCameraStart / enable camera_Actor. Let the timeline
+                    // play its character animation without altering the shared battle camera.
                     try { app.ResetTimeline(); } catch (Exception e) { Plugin.L.LogWarning("[SkinFix] manual ResetTimeline failed: " + e.Message); }
                     MOTION_DETAIL motion = FindIntroMotion(app, asset, out int timelineIndex, out bool motionFound);
                     if (motionFound)
@@ -585,7 +554,6 @@ static class IntroAdapt
                         }
                     }
                     catch { }
-                    try { if (camMgr != null && focus != null) camMgr.RemoveFocusingTarget(focus); } catch { }
                     try { if (stopped) view.SetStopMove(wasStop); } catch { }
                     try { focus?.RemoveViewFocus(); } catch { }
                     Hooks.EndManualTrace();
@@ -610,7 +578,7 @@ static class IntroAdapt
                 var r = new Replay
                 {
                     Script = h, View = view, App = app, Asset = asset, Start = UnityEngine.Time.unscaledTime,
-                    Manual = true, ManualFocus = focus, ManualCamManager = camMgr, ManualCam = camStarted, ManualCamStarted = camStartedByUs, ManualActorWasActive = actorWasActive, ManualActorWasEnabled = actorWasEnabled, ManualWasStopMove = wasStop,
+                    Manual = true, ManualFocus = focus, ManualCamManager = null, ManualCam = camStarted, ManualCamStarted = camStartedByUs, ManualActorWasActive = actorWasActive, ManualActorWasEnabled = actorWasEnabled, ManualWasStopMove = wasStop,
                     ManualStoppedMove = stopped, ManualWasFocusing = wasFocus,
                     CamProbeStage = 0
                 };

@@ -10,7 +10,7 @@ using SkinSystem;
 namespace SkinFix;
 
 // v0.4: Fix A + Fix B (generic): when the wearer enters its own transformed state, swap to the skin's second-form appearance.
-[BepInPlugin("com.limcode.skinfix", "Skin Fix", "0.4.23")]
+[BepInPlugin("com.limcode.skinfix", "Skin Fix", "0.4.24")]
 public class Plugin : BasePlugin
 {
     internal static ManualLogSource L;
@@ -95,11 +95,11 @@ public class Plugin : BasePlugin
         Try(h, typeof(UnitScript_11016), "IsBattleStartMove", postfix: nameof(Hooks.AfterIsBattleStartMove));
         Try(h, typeof(BattleUnitView), "SetStopMove", prefix: nameof(Hooks.BeforeSetStopMove));
         Try(h, typeof(BattleUnitView), "get_IsStopMove", postfix: nameof(Hooks.AfterGetIsStopMove));
-        Try(h, typeof(ViewFocusInfo), "ActiveViewFocus", prefix: nameof(Hooks.BeforeActiveViewFocus));
         Try(h, typeof(UnitScript_11016), "EnsureSupportSkillViewer", prefix: nameof(Hooks.BeforeEnsureSupport));
         Try(h, typeof(UnitScript_11016), "CancelBeforeAttackPresentation", prefix: nameof(Hooks.BeforeCancelBeforeAttack));
-        Try(h, typeof(BattleCamManager), "AddFocusingTarget", prefix: nameof(Hooks.BeforeAddFocusingTarget), args: new[] { typeof(ViewFocusInfo) });
-        Try(h, typeof(BattleCamManager), "SetFocusingTarget", prefix: nameof(Hooks.BeforeSetFocusingTarget), args: new[] { typeof(ViewFocusInfo) });
+        // 0.4.24: revert all manual close-up/camera adjustments. Do not touch BattleCamManager,
+        // ViewFocusInfo, timeline camera callbacks or camera zooms; normal chain-battle close-ups
+        // must remain fully native. The transform intro only plays its timeline animation.
         // 0.4.17: remove noisy 0.4.12 field-accessor probes (they generated Il2CppInterop warnings at startup)
         // and replace the manual actor-camera activation with the timeline's own V1 main-camera zoom,
         // guarded against BattleCamManager.ResetZoom until the intro finishes.
@@ -115,18 +115,7 @@ public class Plugin : BasePlugin
         Try(h, typeof(SD.CharacterAppearance), "ChangeMotion", prefix: nameof(Hooks.BeforeChangeMotion), args: new[] { typeof(MOTION_DETAIL), typeof(bool), typeof(int), typeof(bool), typeof(Il2CppSystem.Action), typeof(bool) });
         // 0.4.23: DO NOT hook OnEndTimelineCallBack. Reading PlayableDirector.state in that
         // callback can access a stale/native director and raises a fatal AccessViolationException.
-        Try(h, typeof(SD.CharacterAppearance), "NotifyTimelineCameraFocus", prefix: nameof(Hooks.BeforeNotifyTimelineCameraFocus));
-        Try(h, typeof(SD.CharacterAppearance), "OnTimelineClip_Camera_Zoom", prefix: nameof(Hooks.BeforeCameraZoom));
-        Try(h, typeof(SD.CharacterAppearance), "OnTimelineClip_Camera_ZoomV2Begin", prefix: nameof(Hooks.BeforeCameraZoomV2Begin));
-        Try(h, typeof(SD.CharacterAppearance), "OnTimelineClip_Camera_ZoomV2Apply", prefix: nameof(Hooks.BeforeCameraZoomV2Apply));
-        Try(h, typeof(SD.CharacterAppearance), "OnTimelineClip_Camera_ZoomV2Complete", prefix: nameof(Hooks.BeforeCameraZoomV2Complete));
-        Try(h, typeof(SD.CharacterAppearance), "OnTimelineClip_Camera_Rotate", prefix: nameof(Hooks.BeforeCameraRotate));
-        Try(h, typeof(BattleCamManager), "TrySetZoomActorAloneV2", prefix: nameof(Hooks.BeforeTrySetZoomActorAloneV2), postfix: nameof(Hooks.AfterTrySetZoomActorAloneV2));
-        Try(h, typeof(BattleCamManager), "SetZoomActorAlone", prefix: nameof(Hooks.BeforeSetZoomActorAlone), postfix: nameof(Hooks.AfterSetZoomActorAlone));
-        Try(h, typeof(BattleCamManager), "ResetZoom", prefix: nameof(Hooks.BeforeResetZoom));
-        // 0.4.18: DO NOT patch _SetZoomActorAlone_b__469_0/1. They are compiler-generated tween
-        // callbacks; Harmony patching them caused a fatal SEHException in il2cpp_runtime_invoke
-        // (DMD<BattleCamManager::_SetZoomActorAlone_b__469_1>) whenever a skill used V1 zoom.
+        // 0.4.24: camera callbacks/zoom hooks removed (see above).
         // State-machine trace for the transform intro coroutine: reveals which state it exits from and the frame.
         Try(h, typeof(UnitScript_11016._PlayTransformIntro_d__41), "MoveNext", prefix: nameof(Hooks.BeforePlayIntroMoveNext), postfix: nameof(Hooks.AfterPlayIntroMoveNext));
         // voice probes: capture how transformation voices are played so we can replay them for the skin owner.
@@ -572,14 +561,15 @@ static class Hooks
     internal static void EndManualLock() { ManualLock = false; }
     internal static void FinishManualZoom()
     {
-        var mgr = ManualZoomManager;
-        bool started = ManualZoomStarted;
+        // 0.4.24: no camera hooks are installed, so resolve the manager lazily and only reset
+        // the zoom after our manual intro ends. This leaves normal battles' camera untouched.
         ManualZoomStarted = false;
         ManualZoomManager = null;
-        if (!started || mgr == null) return;
         try
         {
-            TraceLog($"BattleCam.ResetZoom cleanup invoke blockedCount={ResetZoomBlocked}");
+            var mgr = GetBattleCamManager();
+            if (mgr == null) return;
+            TraceLog("BattleCam.ResetZoom manual-intro cleanup");
             mgr.ResetZoom();
         }
         catch (Exception e) { Plugin.L.LogWarning("[SkinFix] manual zoom cleanup failed: " + e.Message); }
@@ -999,15 +989,18 @@ static class Hooks
             // Keep the old wearer->skin mapping for `view`-less paths as well.
             if (view != null) SkinVoice.RememberUnit(view);
             int wearerId = 0, ownerId = 0;
-            if (view != null && !SkinVoice.TryGetOwner(view, out wearerId, out ownerId))
-                return;
-            if (view == null) return;
-            if (personalityId != wearerId) return;
-            // 0.4.19: do not special-case 11009->11016 anymore. Rewrite BOTH the personality id and
-            // the embedded voice key, otherwise the game plays/attempts a 11009 key and the skin
-            // owner's attack/special voice is missing.
+            if (view != null)
+            {
+                if (!SkinVoice.TryGetOwner(view, out wearerId, out ownerId)) return;
+            }
+            else if (!SkinVoice.TryMapOwner(personalityId, out wearerId, out ownerId)) return;
+            // Accept both wearer-id calls (11009) and already-owner-id calls (11016, as returned by
+            // GetUnitOrSkinVoiceID). The latter is why second-form kill/break/death voices stayed _1.
+            if (personalityId != wearerId && personalityId != ownerId) return;
             string oldKey = voiceId;
-            string newKey = SkinVoice.RewriteVoiceId(voiceId, wearerId, ownerId);
+            string newKey = voiceId;
+            if (wearerId > 0 && wearerId != ownerId)
+                newKey = SkinVoice.RewriteVoiceId(voiceId, wearerId, ownerId);
             newKey = SkinVoice.ForceSecondSuffix(newKey, ownerId, SkinPairs.IsTransformed(ownerId));
             personalityId = ownerId;
             voiceId = newKey;
