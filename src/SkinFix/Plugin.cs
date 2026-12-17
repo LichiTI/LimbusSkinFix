@@ -10,7 +10,7 @@ using SkinSystem;
 namespace SkinFix;
 
 // v0.4: Fix A + Fix B (generic): when the wearer enters its own transformed state, swap to the skin's second-form appearance.
-[BepInPlugin("com.limcode.skinfix", "Skin Fix", "0.4.26")]
+[BepInPlugin("com.limcode.skinfix", "Skin Fix", "0.4.27")]
 public class Plugin : BasePlugin
 {
     internal static ManualLogSource L;
@@ -110,7 +110,8 @@ public class Plugin : BasePlugin
         Try(h, typeof(BattleUnitModel), "GetOriginUnitID", postfix: nameof(Hooks.AfterGetOriginUnitID));
         Try(h, typeof(UnitModel), "GetUnitID", postfix: nameof(Hooks.AfterGetUnitID));
         Try(h, typeof(BattleUnitModel_Player), "GetSkinData", postfix: nameof(Hooks.AfterGetSkinData));
-        Try(h, typeof(UnitScriptBase), "GetView", postfix: nameof(Hooks.AfterGetView));
+        // 0.4.27: removed UnitScriptBase.GetView diagnostic hook. It was probe-only and after the
+        // 2026-12-17 game update its Harmony return-value wrapper crashed in il2cpp_object_get_class.
         // 0.4.16: keep tracing/guarding local to the manual intro; now block ALL ChangeMotion while
         // ManualLock is active (the game re-issued ChangeMotion(S5) 36 frames after start and restarted
         // the 3.5s timeline before later camera markers could play). Add read-only probes for the
@@ -722,7 +723,6 @@ static class Hooks
             if (__instance != null && ProbeModelMatch(__instance.Pointer)) ProbeLog($"GetSkinData={( __result != null ? (__result.skinId.ToString()) : "null")}");
         });
     }
-    public static void AfterGetView(UnitScriptBase __instance, BattleUnitView __result) => Safe(() => { if (Probe && ProbeSuppress == 0 && __instance != null && __instance.Pointer == ProbeHost) ProbeLog($"UnitScript.GetView={( __result != null)}"); });
     static void DumpTimelineTracks(UnityEngine.Timeline.TimelineAsset tl)
     {
         try

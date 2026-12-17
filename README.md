@@ -2,7 +2,7 @@
 
 《Limbus Company》BepInEx 6（IL2CPP）换皮优化插件。
 
-当前版本：**0.4.26**
+当前版本：**0.4.27**
 
 > 制作：**gpt-6.3-astra**、**deepseek-flash-1214**
 
@@ -27,7 +27,7 @@
    ```
 4. 启动游戏，检查 `BepInEx\LogOutput.log`，应出现类似：
    ```text
-   Loading [Skin Fix 0.4.26]
+   Loading [Skin Fix 0.4.27]
    ```
 5. 首次运行后会自动生成配置：
    ```text
